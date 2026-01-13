@@ -19,9 +19,10 @@ Notifications.setNotificationHandler({
 interface UseNotificationProps {
   getMemoryContent: () => string;
   hasMemory: () => boolean;
+  clearMemory?: () => void;
 }
 
-export const useNotification = ({ getMemoryContent, hasMemory }: UseNotificationProps) => {
+export const useNotification = ({ getMemoryContent, hasMemory, clearMemory }: UseNotificationProps) => {
   const appState = useRef<AppStateStatus>(AppState.currentState);
   const lastNotificationId = useRef<string | null>(null);
 
@@ -88,6 +89,10 @@ export const useNotification = ({ getMemoryContent, hasMemory }: UseNotification
         await Notifications.dismissNotificationAsync(lastNotificationId.current);
         lastNotificationId.current = null;
       }
+      // Clear memory after notification is dismissed
+      if (clearMemory) {
+        clearMemory();
+      }
     } catch (error) {
       console.error('Error clearing notification:', error);
     }
@@ -97,13 +102,15 @@ export const useNotification = ({ getMemoryContent, hasMemory }: UseNotification
    * Handle app state changes
    */
   const handleAppStateChange = async (nextAppState: AppStateStatus) => {
-    // App is going to background
-    if (appState.current.match(/active/) && nextAppState === 'background') {
+    const previousState = appState.current;
+
+    // App is going to background or inactive (home button pressed)
+    if (previousState === 'active' && (nextAppState === 'background' || nextAppState === 'inactive')) {
       await sendMemoryNotification();
     }
 
     // App is coming to foreground
-    if (appState.current.match(/background/) && nextAppState === 'active') {
+    if ((previousState === 'background' || previousState === 'inactive') && nextAppState === 'active') {
       await clearNotification();
     }
 

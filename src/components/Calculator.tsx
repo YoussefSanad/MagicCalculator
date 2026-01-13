@@ -18,6 +18,7 @@ export const Calculator: React.FC = () => {
   useNotification({
     getMemoryContent: () => calculator.getTypedNumbers().join(', '),
     hasMemory: () => calculator.getTypedNumbers().length > 0,
+    clearMemory: () => calculator.clearMemory(),
   });
 
   const handleSaveSettings = (mode: 'date' | 'custom', number: string, threshold: number) => {

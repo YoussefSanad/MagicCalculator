@@ -19,16 +19,6 @@ export const useCalculator = () => {
   const [customNumber, setCustomNumber] = useState('');
   const [multiplicationThreshold, setMultiplicationThreshold] = useState(4);
 
-  // Store a number in the memory array
-  const storeNumber = (number: string) => {
-    if (number && number !== '0') {
-      setState(prev => ({
-        ...prev,
-        typedNumbers: [...prev.typedNumbers, number],
-      }));
-    }
-  };
-
   // Handle number button press
   const handleNumberPress = (digit: string) => {
     setState(prev => {
@@ -81,19 +71,20 @@ export const useCalculator = () => {
   const handleOperatorPress = (operator: Operator) => {
     setState(prev => {
       // Store the current number before applying operator
+      let updatedNumbers = [...prev.typedNumbers];
       if (!prev.waitingForNewValue && prev.currentValue !== '0') {
-        storeNumber(prev.currentValue);
+        updatedNumbers.push(prev.currentValue);
+      }
+
+      // Track multiplications - increment EVERY time × is pressed
+      let newMultCount = prev.multiplicationCount;
+      if (operator === '×') {
+        newMultCount += 1;
       }
 
       // If there's a previous operation, calculate it first
       if (prev.previousValue && prev.operation && !prev.waitingForNewValue) {
         const result = calculate(prev.previousValue, prev.currentValue, prev.operation);
-
-        // Track multiplications
-        let newMultCount = prev.multiplicationCount;
-        if (operator === '×') {
-          newMultCount += 1;
-        }
 
         return {
           ...prev,
@@ -101,15 +92,10 @@ export const useCalculator = () => {
           previousValue: result,
           operation: operator,
           multiplicationCount: newMultCount,
+          typedNumbers: updatedNumbers,
           waitingForNewValue: true,
           isError: result === 'Error',
         };
-      }
-
-      // Track multiplications
-      let newMultCount = prev.multiplicationCount;
-      if (operator === '×') {
-        newMultCount += 1;
       }
 
       return {
@@ -117,6 +103,7 @@ export const useCalculator = () => {
         previousValue: prev.currentValue,
         operation: operator,
         multiplicationCount: newMultCount,
+        typedNumbers: updatedNumbers,
         waitingForNewValue: true,
       };
     });
@@ -125,14 +112,18 @@ export const useCalculator = () => {
   // Handle equals button press
   const handleEquals = () => {
     setState(prev => {
-      // Store the current number
-      if (prev.currentValue !== '0') {
-        storeNumber(prev.currentValue);
+      // Store the current number before calculation
+      let updatedNumbers = [...prev.typedNumbers];
+      if (prev.currentValue !== '0' && !prev.waitingForNewValue) {
+        updatedNumbers.push(prev.currentValue);
       }
 
       // If no operation pending, just return current state
       if (!prev.operation || !prev.previousValue) {
-        return prev;
+        return {
+          ...prev,
+          typedNumbers: updatedNumbers,
+        };
       }
 
       // Calculate the result
@@ -147,15 +138,19 @@ export const useCalculator = () => {
         previousValue: null,
         operation: null,
         multiplicationCount: 0, // Reset multiplication count after equals
+        typedNumbers: updatedNumbers, // Keep numbers until app backgrounds
         waitingForNewValue: true,
         isError: actualResult === 'Error',
       };
     });
   };
 
-  // Handle clear button press
+  // Handle clear button press (keeps memory until equals)
   const handleClear = () => {
-    setState(initialState);
+    setState({
+      ...initialState,
+      typedNumbers: state.typedNumbers, // Keep the memory
+    });
   };
 
   // Handle all clear (AC) - clears everything including memory
